@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: outbox-webhook-dispatcher
+  docker:
+    compose:
+      enabled: false
+
+
+  datasource:
+    url: jdbc:postgresql://localhost:5433/owd
+    username: owd
+    password: owd
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+  flyway:
+    enabled: true
+
+  kafka:
+    bootstrap-servers: localhost:9092
+
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: owd
+    password: owd
