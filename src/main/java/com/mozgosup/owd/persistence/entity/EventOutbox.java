@@ -19,18 +19,16 @@ public class EventOutbox {
     @PrePersist
     void prePersist() {
         if (status == null) status = OutboxStatus.NEW;
-        if (publishAttempts == null) publishAttempts = 0;
         if (availableAt == null) availableAt = Instant.now();
         if (createdAt == null) createdAt = Instant.now();
     }
-
 
     @Id
     @GeneratedValue
     @UuidGenerator
     private UUID id;
 
-    @Column(name = "event_id", nullable = false, unique = true)
+    @Column(name = "event_id", nullable = false)
     private UUID eventId;
 
     @Column(name = "event_type", nullable = false)
@@ -45,7 +43,7 @@ public class EventOutbox {
     private OutboxStatus status;
 
     @Column(name = "publish_attempts", nullable = false)
-    private Integer publishAttempts;
+    private int publishAttempts = 0;
 
     @Column(name = "available_at", nullable = false)
     private Instant availableAt;
@@ -99,11 +97,11 @@ public class EventOutbox {
         this.status = status;
     }
 
-    public Integer getPublishAttempts() {
+    public int getPublishAttempts() {
         return publishAttempts;
     }
 
-    public void setPublishAttempts(Integer publishAttempts) {
+    public void setPublishAttempts(int publishAttempts) {
         this.publishAttempts = publishAttempts;
     }
 

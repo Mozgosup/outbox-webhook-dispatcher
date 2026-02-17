@@ -18,7 +18,6 @@ public class Delivery {
     @PrePersist
     void prePersist() {
         if (status == null) status = DeliveryStatus.PENDING;
-        if (attemptCount == null) attemptCount = 0;
         if (nextAttemptAt == null) nextAttemptAt = Instant.now();
         Instant now = Instant.now();
         if (createdAt == null) createdAt = now;
@@ -48,7 +47,7 @@ public class Delivery {
     private DeliveryStatus status;
 
     @Column(name = "attempt_count", nullable = false)
-    private Integer attemptCount;
+    private int attemptCount = 0;
 
     @Column(name = "next_attempt_at", nullable = false)
     private Instant nextAttemptAt;
@@ -100,11 +99,11 @@ public class Delivery {
         this.status = status;
     }
 
-    public Integer getAttemptCount() {
+    public int getAttemptCount() {
         return attemptCount;
     }
 
-    public void setAttemptCount(Integer attemptCount) {
+    public void setAttemptCount(int attemptCount) {
         this.attemptCount = attemptCount;
     }
 
