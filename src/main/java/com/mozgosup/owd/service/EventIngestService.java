@@ -5,8 +5,10 @@ import com.mozgosup.owd.api.dto.CreateEventResponse;
 import com.mozgosup.owd.domain.model.OutboxStatus;
 import com.mozgosup.owd.persistence.entity.EventOutbox;
 import com.mozgosup.owd.persistence.repository.EventOutboxRepository;
-import java.time.Instant;
-import org.springframework.dao.DataIntegrityViolationException;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,38 +16,33 @@ import org.springframework.transaction.annotation.Transactional;
 public class EventIngestService {
 
     private final EventOutboxRepository eventOutboxRepository;
+    private final JdbcTemplate jdbcTemplate;
 
-    public EventIngestService(EventOutboxRepository eventOutboxRepository) {
+    public EventIngestService(EventOutboxRepository eventOutboxRepository, JdbcTemplate jdbcTemplate) {
         this.eventOutboxRepository = eventOutboxRepository;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Transactional
     public CreateResult createEvent(CreateEventRequest request) {
-        var existing = eventOutboxRepository.findByEventId(request.eventId());
-        if (existing.isPresent()) {
-            return new CreateResult(toResponse(existing.get()), false);
+        var now = OffsetDateTime.now(ZoneOffset.UTC);
+        var inserted = jdbcTemplate.query("""
+                INSERT INTO events_outbox (event_id, event_type, payload, status, publish_attempts, available_at, created_at)
+                VALUES (?, ?, CAST(? AS jsonb), ?, 0, ?, ?)
+                ON CONFLICT (event_id) DO NOTHING
+                RETURNING id, event_id, status
+                """, (row, rowNum) -> new CreateEventResponse(
+                row.getObject("id", UUID.class),
+                row.getObject("event_id", UUID.class),
+                OutboxStatus.valueOf(row.getString("status"))
+        ), request.eventId(), request.eventType(), request.payload().toString(), OutboxStatus.NEW.name(), now, now);
+        if (!inserted.isEmpty()) {
+            return new CreateResult(inserted.getFirst(), true);
         }
 
-        Instant now = Instant.now();
-        var eventOutbox = new EventOutbox();
-        eventOutbox.setEventId(request.eventId());
-        eventOutbox.setEventType(request.eventType());
-        eventOutbox.setPayload(request.payload());
-        eventOutbox.setStatus(OutboxStatus.NEW);
-        eventOutbox.setPublishAttempts(0);
-        eventOutbox.setAvailableAt(now);
-        eventOutbox.setCreatedAt(now);
-
-        try {
-            var saved = eventOutboxRepository.save(eventOutbox);
-            return new CreateResult(toResponse(saved), true);
-        } catch (DataIntegrityViolationException ex) {
-            var duplicate = eventOutboxRepository.findByEventId(request.eventId());
-            if (duplicate.isPresent()) {
-                return new CreateResult(toResponse(duplicate.get()), false);
-            }
-            throw ex;
-        }
+        // A separate statement gets a fresh snapshot at READ COMMITTED.
+        var existing = eventOutboxRepository.findByEventId(request.eventId()).orElseThrow();
+        return new CreateResult(toResponse(existing), false);
     }
 
     private CreateEventResponse toResponse(EventOutbox eventOutbox) {
